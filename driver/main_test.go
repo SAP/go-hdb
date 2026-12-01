@@ -266,6 +266,20 @@ func TestMain(m *testing.M) {
 		dk = dropKind(i)
 		return nil
 	})
+	flag.BoolFunc("protTrace", "enabling hdb protocol trace", func(s string) error {
+		v, err := strconv.ParseBool(s)
+		if err == nil {
+			SetProtTrace(v)
+		}
+		return err
+	})
+	flag.BoolFunc("sqlTrace", "enabling hdb sql trace", func(s string) error {
+		v, err := strconv.ParseBool(s)
+		if err == nil {
+			SetSQLTrace(v)
+		}
+		return err
+	})
 
 	if !flag.Parsed() {
 		flag.Parse()

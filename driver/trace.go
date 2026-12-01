@@ -3,7 +3,6 @@ package driver
 import (
 	"context"
 	"database/sql/driver"
-	"flag"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -15,19 +14,6 @@ var (
 	protTrace atomic.Bool
 	sqlTrace  atomic.Bool
 )
-
-func setTrace(b *atomic.Bool, s string) error {
-	v, err := strconv.ParseBool(s)
-	if err == nil {
-		b.Store(v)
-	}
-	return err
-}
-
-func init() {
-	flag.BoolFunc("hdb.protTrace", "enabling hdb protocol trace", func(s string) error { return setTrace(&protTrace, s) })
-	flag.BoolFunc("hdb.sqlTrace", "enabling hdb sql trace", func(s string) error { return setTrace(&sqlTrace, s) })
-}
 
 // ProtTrace returns true if protocol tracing output is active, false otherwise.
 func ProtTrace() bool { return protTrace.Load() }

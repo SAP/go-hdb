@@ -312,11 +312,11 @@ recycled (`ConnMaxLifetime`, idle timeout, or churn). To trace all
 traffic promptly, configure at startup, or force turnover (e.g.
 temporarily lower `ConnMaxLifetime`).
 
-#### Global flags
+#### Global defaults
 
-`-hdb.sqlTrace=true` and `driver.SetSQLTrace(true/false)` provide the
-defaults `NewConnectorConfig` copies into `SQLTrace.Enabled`. Like all
-config-construction settings, they apply to configs built afterwards.
+`driver.SetSQLTrace(true/false)` sets the default `NewConnectorConfig` copies
+into `SQLTrace.Enabled`. Like all config-construction settings, it applies to
+configs built afterwards.
 
 #### What the log looks like
 
