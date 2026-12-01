@@ -731,6 +731,16 @@ All defined session variables will be set once after a database connection is op
 Deprecated: use map[string]string with ConnectorConfig.SessionVariables instead.
 Only the deprecated accessors below still use this type.
 
+### SetupTraceFlags
+
+```go
+func SetupTraceFlags()
+```
+
+SetupTraceFlags registers the -hdb.protTrace and -hdb.sqlTrace flags.
+
+Deprecated: use SetProtTrace and SetSQLTrace instead.
+
 ### Unregister
 
 ```go

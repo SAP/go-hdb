@@ -5,6 +5,12 @@ Release Notes
 
 ### Minor revisions
 
+#### v1.23.2
+
+- deprecated the `-hdb.protTrace` / `-hdb.sqlTrace` flags via the
+  `go_hdb_compat_go1_28` bundle (still active); use `SetProtTrace` /
+  `SetSQLTrace` instead ([#199](https://github.com/SAP/go-hdb/issues/199))
+
 #### v1.23.1
 
 - fixed the swapped `MtReadLob` / `MtWriteLob` constant names to match the wire
