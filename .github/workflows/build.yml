@@ -9,10 +9,10 @@ jobs:
 
     steps:
 
-    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
     - name: Setup go
-      uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version: '1.27'
 
@@ -22,109 +22,45 @@ jobs:
 
     - name: Lint
       run: |
-        go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
+        go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
         golangci-lint run --issues-exit-code 0 ./...
 
-  build-linux:
-    runs-on: ubuntu-latest
+  build:
+    runs-on: ${{ matrix.target.os }}
     strategy:
-      matrix:
-        goos: [linux]
-        goarch: [amd64, arm, arm64, s390x]
-        go: ['1.27.4', '1.26.11']
       fail-fast: false
+      matrix:
+        go: ['1.27.5', '1.26.12']
+        target:
+          - { os: ubuntu-latest,  goos: linux,   goarch: amd64 }
+          - { os: ubuntu-latest,  goos: linux,   goarch: arm,   goarm: '6', qemu: true }
+          - { os: ubuntu-latest,  goos: linux,   goarch: arm64, qemu: true }
+          - { os: ubuntu-latest,  goos: linux,   goarch: s390x, qemu: true }
+          - { os: macos-latest,   goos: darwin,  goarch: arm64 }
+          - { os: windows-latest, goos: windows, goarch: amd64 }
 
-    name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
+    name: Go ${{ matrix.go }} ${{ matrix.target.goos }}/${{ matrix.target.goarch }}
 
     env:
-      GOOS: ${{ matrix.goos }}
-      GOARCH: ${{ matrix.goarch }}
-      GOARM: 6
-      GOTOOLCHAIN: go${{ matrix.go }}
+      GOOS: ${{ matrix.target.goos }}
+      GOARCH: ${{ matrix.target.goarch }}
+      GOARM: ${{ matrix.target.goarm }}
+      GOTOOLCHAIN: local
 
     steps:
 
     - name: Install qemu-user
+      if: matrix.target.qemu
       run: |
         sudo apt-get update
         sudo apt-get -y install qemu-user
 
-    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
     - name: Setup go
-      uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version: ${{ matrix.go }}
-
-    - name: Get dependencies
-      run: |
-        go get -v -t -d ./...
-
-    - name: Build
-      run: |
-        go build -v ./...
-
-    - name: Test
-      run: |
-        go test -v --tags unit ./...
-
-  build-macos:
-    runs-on: macos-latest
-    strategy:
-      matrix:
-        go: ['1.27.4', '1.26.11']
-      fail-fast: false
-
-    name: Go ${{ matrix.go }} macOS
-
-    env:
-      GOTOOLCHAIN: go${{ matrix.go }}
-
-    steps:
-
-    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
-
-    - name: Setup go
-      uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6
-      with:
-        go-version: ${{ matrix.go }}
-
-    - name: Get dependencies
-      run: |
-        go get -v -t -d ./...
-
-    - name: Build
-      run: |
-        go build -v ./...
-
-    - name: Test
-      run: |
-        go test -v --tags unit ./...
-
-  build-windows:
-    runs-on: windows-latest
-    strategy:
-      matrix:
-        go: ['1.27.4', '1.26.11']
-      fail-fast: false
-
-    name: Go ${{ matrix.go }} Windows
-
-    env:
-      GOTOOLCHAIN: go${{ matrix.go }}
-
-    steps:
-
-    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
-
-    - name: Setup go
-      uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6
-      with:
-        go-version: ${{ matrix.go }}
-
-    - name: Get dependencies
-      run: |
-        go get -v -t -d ./...
 
     - name: Build
       run: |
@@ -137,6 +73,6 @@ jobs:
   all-builds:
     name: All builds passed
     runs-on: ubuntu-latest
-    needs: [vetlint, build-linux, build-macos, build-windows]
+    needs: [vetlint, build]
     steps:
       - run: echo "All builds passed"
