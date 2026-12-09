@@ -9,6 +9,9 @@ in full, then execute the steps for the release type at hand.
 ## Standard Release
 - Update `DriverVersion` in `driver/driver.go`.
 - Update `prometheus/go.mod` version reference.
+- Check GitHub Actions in `.github/workflows/` for newer versions and update pinned commit SHAs (verify dereferenced commit SHAs for annotated tags).
+- Check the pinned `golangci-lint` version in `.github/workflows/build.yml` for newer releases and update as needed.
+- Check the working tree for untracked, scratch, or tool-local files (including files only excluded by a global gitignore) that should be removed or added to `.gitignore`.
 - Update `RELEASENOTES.md`.
 - Run `make`.
 - Commit and tag.

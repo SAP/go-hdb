@@ -5,6 +5,11 @@ Release Notes
 
 ### Minor revisions
 
+#### v1.23.3
+
+- updated Go toolchain to go1.27.5 / go1.26.12
+- updated GitHub Actions workflows and Dependabot configuration
+
 #### v1.23.2
 
 - deprecated the `-hdb.protTrace` / `-hdb.sqlTrace` flags via the

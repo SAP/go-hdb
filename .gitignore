@@ -23,6 +23,7 @@ go.work
 # Other
 *.DS_Store
 .vscode
+.claude
 cmd/bulkbench/bulkbench
 cmd/sniffer/sniffer
 
