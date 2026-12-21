@@ -5,6 +5,10 @@ Release Notes
 
 ### Minor revisions
 
+#### v1.23.4
+
+- updated dependencies
+
 #### v1.23.3
 
 - updated Go toolchain to go1.27.5 / go1.26.12
