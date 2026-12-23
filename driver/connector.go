@@ -32,7 +32,7 @@ import (
 
 // Authentication method flags for ConnectorConfig.AuthMethods.
 const (
-	AuthBasic = 1 << iota // SCRAMSHA256 and SCRAMPBKDF2SHA256
+	AuthBasic = 1 << iota // SCRAMPBKDF2SHA256 and, with AllowSCRAMSHA256, SCRAMSHA256
 	AuthLDAP              // LDAP
 	AuthX509              // client certificate
 	AuthJWT               // JSON web token
@@ -130,6 +130,14 @@ type ConnectorConfig struct {
 	// rejected to bound key-derivation CPU cost.
 	MinPBKDF2Rounds int
 	MaxPBKDF2Rounds int
+
+	// AllowSCRAMSHA256 permits offering SCRAMSHA256 authentication in
+	// addition to SCRAMPBKDF2SHA256. SCRAMSHA256 derives the key with a
+	// single HMAC round, so a rogue or man-in-the-middle server choosing
+	// it can test password guesses offline at low cost. It is therefore
+	// offered only if this is set, for servers or users not supporting
+	// SCRAMPBKDF2SHA256.
+	AllowSCRAMSHA256 bool
 
 	// AllowLDAPWithoutVerifiedTLS permits offering LDAP authentication
 	// on connections that are not protected by verified TLS. LDAP sends
@@ -671,7 +679,7 @@ func (c *Connector) Connect(ctx context.Context) (driver.Conn, error) {
 		if cached, ok := redirectHost(cfg.Host, cfg.DatabaseName); ok {
 			host := c._routing.pick(cached)
 			conn, connectSuccess, err := c.connect(ctx, host)
-			if !connectSuccess {
+			if err != nil {
 				deleteRedirectHost(cfg.Host, cfg.DatabaseName)
 			}
 			c._routing.setReachable(host, connectSuccess)
@@ -682,7 +690,7 @@ func (c *Connector) Connect(ctx context.Context) (driver.Conn, error) {
 			return nil, err
 		}
 		conn, connectSuccess, err := c.connect(ctx, redirectHost)
-		if connectSuccess {
+		if err == nil {
 			setRedirectHost(cfg.Host, cfg.DatabaseName, redirectHost)
 		}
 		c._routing.setReachable(redirectHost, connectSuccess)
@@ -781,7 +789,10 @@ func (c *Connector) authHnd() (*p.AuthHnd, error) {
 	if c._password != "" {
 		if cfg.isAuthSet(AuthBasic) {
 			// rounds bounds validated to fit uint32 by validate.
-			authHnd.AddBasic(cfg.Username, c._password, uint32(cfg.MinPBKDF2Rounds), uint32(cfg.MaxPBKDF2Rounds)) //nolint:gosec // bounds checked in validate
+			authHnd.AddSCRAMPBKDF2SHA256(cfg.Username, c._password, uint32(cfg.MinPBKDF2Rounds), uint32(cfg.MaxPBKDF2Rounds)) //nolint:gosec // bounds checked in validate
+			if cfg.AllowSCRAMSHA256 {
+				authHnd.AddSCRAMSHA256(cfg.Username, c._password)
+			}
 			added = true
 		}
 		// LDAP does not authenticate the server and sends the password

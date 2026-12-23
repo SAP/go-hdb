@@ -3,6 +3,8 @@
 package protocol
 
 import (
+	"fmt"
+
 	"github.com/SAP/go-hdb/driver/internal/protocol/encoding"
 )
 
@@ -67,6 +69,6 @@ func decodeResult(tc typeCode, dec *encoding.Decoder, attrs *ReaderAttrs, scale 
 	case tcBlob, tcClob, tcLocator, tcBintext, tcText, tcNclob, tcNlocator:
 		return decodeLobOutDescr(dec, tc.isCharLob())
 	default:
-		panic("invalid type code")
+		panic(fmt.Sprintf("corrupt frame: invalid type code %[1]d %[1]s", tc))
 	}
 }

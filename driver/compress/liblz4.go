@@ -17,6 +17,7 @@ import "C"
 
 import (
 	"errors"
+	"math"
 	"unsafe"
 )
 
@@ -37,6 +38,12 @@ func liblz4Compress(src, dst []byte) (int, error) {
 	if len(src) == 0 {
 		return 0, nil
 	}
+	if len(dst) == 0 {
+		return 0, errCompress
+	}
+	if len(src) > math.MaxInt32 || len(dst) > math.MaxInt32 { // C.int would wrap
+		return 0, errCompress
+	}
 	n := int(C.LZ4_compress_default(
 		(*C.char)(unsafe.Pointer(&src[0])),
 		(*C.char)(unsafe.Pointer(&dst[0])),
@@ -53,6 +60,12 @@ func liblz4Compress(src, dst []byte) (int, error) {
 func liblz4Decompress(src, dst []byte) (int, error) {
 	if len(dst) == 0 {
 		return 0, nil
+	}
+	if len(src) == 0 {
+		return 0, errDecompress
+	}
+	if len(src) > math.MaxInt32 || len(dst) > math.MaxInt32 { // C.int would wrap
+		return 0, errDecompress
 	}
 	n := int(C.LZ4_decompress_safe(
 		(*C.char)(unsafe.Pointer(&src[0])),

@@ -166,7 +166,7 @@ func (r *ReadLobReply) String() string {
 
 func (r *ReadLobReply) decode(dec *encoding.Decoder, header *PartHeader, attrs *ReaderAttrs) error {
 	if header.numArg() != 1 {
-		panic("numArg == 1 expected")
+		panic(fmt.Sprintf("corrupt frame: read lob reply numArg %d - expected 1", header.numArg()))
 	}
 	id := LocatorID(dec.Uint64())
 	if id != r.id {

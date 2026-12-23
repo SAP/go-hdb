@@ -29,9 +29,13 @@ func (a *AuthHnd) AddSessionCookie(cookie []byte, logonname, clientID string) {
 	a.methods[auth.MtSessionCookie] = auth.NewSessionCookie(cookie, logonname, clientID)
 }
 
-// AddBasic adds basic authentication methods.
-func (a *AuthHnd) AddBasic(username, password string, minPBKDF2Rounds, maxPBKDF2Rounds uint32) {
-	a.methods[auth.MtSCRAMPBKDF2SHA256] = auth.NewSCRAMPBKDF2SHA256(username, password, minPBKDF2Rounds, maxPBKDF2Rounds)
+// AddSCRAMPBKDF2SHA256 adds SCRAMPBKDF2SHA256 authentication method.
+func (a *AuthHnd) AddSCRAMPBKDF2SHA256(username, password string, minRounds, maxRounds uint32) {
+	a.methods[auth.MtSCRAMPBKDF2SHA256] = auth.NewSCRAMPBKDF2SHA256(username, password, minRounds, maxRounds)
+}
+
+// AddSCRAMSHA256 adds SCRAMSHA256 authentication method.
+func (a *AuthHnd) AddSCRAMSHA256(username, password string) {
 	a.methods[auth.MtSCRAMSHA256] = auth.NewSCRAMSHA256(username, password)
 }
 

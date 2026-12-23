@@ -71,6 +71,7 @@ For diagnosing latency and tuning throughput, see the [performance guide](docs/P
 - LOB handling: [docs/LOB.md](docs/LOB.md)
 - Deprecation and removal policy: [docs/DEPRECATIONS.md](docs/DEPRECATIONS.md)
 - Deprecated surface (generated): [docs/DEPRECATED.md](docs/DEPRECATED.md)
+- Security notes: [docs/SECURITY.md](docs/SECURITY.md)
 - Compression: [driver/compress/README.md](driver/compress/README.md)
 - Changes: [RELEASENOTES.md](RELEASENOTES.md)
 

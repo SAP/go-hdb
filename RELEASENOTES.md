@@ -1,6 +1,36 @@
 Release Notes
 =============
 
+## v1.24.0
+
+### New features
+
+- New `ConnectorConfig.AllowSCRAMSHA256` (default `false`); see the
+  incompatible change below.
+- Added [security notes](docs/SECURITY.md) documenting the threat model and
+  the analysis of commonly raised concerns.
+
+### Incompatible changes
+
+- SCRAMSHA256 authentication is no longer offered by default; SCRAMPBKDF2SHA256
+  is offered. Set `ConnectorConfig.AllowSCRAMSHA256` for servers or users
+  supporting only SCRAMSHA256, otherwise authentication fails.
+
+### Changes
+
+- Fixed user switch (`WithUserSwitch`): user names with characters not
+  permitted in HANA user names are rejected, double quotes in passwords are
+  escaped.
+- Fixed `Decompose` decimal arguments with an exponent outside the HANA
+  decimal range; they are rejected with `ErrDecimalOutOfRange`.
+- Fixed repeated lob data on a lob read reply without lob data.
+- Corrupt protocol data consistently fails fast with a `corrupt frame:` panic.
+- The `liblz4` compressor returns an error for empty or oversized buffers.
+- The cached tenant database redirect is dropped on any failed connection.
+- The protocol sniffer decodes sessions with negotiated compression in
+  `liblz4` builds.
+- Updated dependencies.
+
 ## v1.23.0
 
 ### Minor revisions

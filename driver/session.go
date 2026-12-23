@@ -10,8 +10,10 @@ import (
 	"io"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	p "github.com/SAP/go-hdb/driver/internal/protocol"
 	"github.com/SAP/go-hdb/driver/internal/trace"
@@ -268,6 +270,9 @@ func (s *session) _authenticate(ctx context.Context, authHnd *p.AuthHnd, co *p.C
 			return nil, nil, err
 		}
 	}
+	if authHnd.Selected() == nil {
+		panic("corrupt frame: authentication init reply part missing")
+	}
 
 	// GSS (Kerberos) exchanges context tokens between the init reply and the
 	// final connect. The establishing token is not sent (HANA fails with error
@@ -323,6 +328,7 @@ func (s *session) _authenticate(ctx context.Context, authHnd *p.AuthHnd, co *p.C
 
 	ti := new(p.TopologyInformation)
 
+	hasFinalReply := false
 	for pi, err := range s.prd.Parts(ctx) {
 		if err != nil {
 			return nil, nil, err
@@ -332,6 +338,7 @@ func (s *session) _authenticate(ctx context.Context, authHnd *p.AuthHnd, co *p.C
 			err = pi.ReadHDBErrors(ctx)
 		case p.PkAuthentication:
 			err = pi.ReadPart(ctx, finalReply)
+			hasFinalReply = true
 		case p.PkConnectOptions:
 			err = pi.ReadPart(ctx, co)
 		case p.PkTopologyInformation:
@@ -342,6 +349,9 @@ func (s *session) _authenticate(ctx context.Context, authHnd *p.AuthHnd, co *p.C
 		if err != nil {
 			return nil, nil, err
 		}
+	}
+	if !hasFinalReply {
+		panic("corrupt frame: authentication final reply part missing")
 	}
 
 	sessionID := s.prd.SessionID()
@@ -368,6 +378,28 @@ func (s *session) setSchema(ctx context.Context) error {
 // ErrSwitchUser is the error raised if a switch user is requested in a disallowed context.
 var ErrSwitchUser = errors.New("switch user inside transaction or in statement scope (prepared query) is not allowed")
 
+// connectUsernameForbidden are the characters not permitted in hana user names
+// (SAP HANA Security Guide - Characters Not Permitted in User Names).
+const connectUsernameForbidden = " !\"$%'()*+,./:;<=>?@[\\]^`{|}~"
+
+// checkConnectUsername rejects a user name that could not be a hana user name.
+//
+// The user name is inserted unquoted into the connect statement: hana does not
+// accept a quoted user name in connect (or create user) and folds the unquoted
+// name to upper case, as on login. Rejecting the forbidden characters, whitespace
+// and control characters keeps the user name a single token of the statement,
+// so it cannot change the statement (see docs/SECURITY.md S8). '-' is permitted
+// in user names, also as '--', which hana does not treat as a comment inside a
+// name.
+func checkConnectUsername(username string) error {
+	for _, r := range username {
+		if unicode.IsSpace(r) || unicode.IsControl(r) || strings.ContainsRune(connectUsernameForbidden, r) {
+			return fmt.Errorf("switch user: invalid character %q in user name %q", r, username)
+		}
+	}
+	return nil
+}
+
 func (s *session) switchUser(ctx context.Context) error {
 	user, ok := ctx.Value(switchUserCtxKey).(*SessionUser)
 	if !ok || user.equal(s.user) {
@@ -376,8 +408,16 @@ func (s *session) switchUser(ctx context.Context) error {
 	if s.inTx.Load() {
 		return ErrSwitchUser
 	}
+	if err := checkConnectUsername(user.Username); err != nil {
+		return err
+	}
+	// The password is always sent quoted (<special_identifier>) with embedded
+	// double quotes doubled, so every character is part of the password.
+	// Identifier cannot be used: it leaves simple values unquoted, and the
+	// unquoted password syntax differs from the identifier syntax (see
+	// docs/SECURITY.md S8).
 	connectQuery := func(password string) string {
-		return "connect " + user.Username + " password \"" + password + "\""
+		return "connect " + user.Username + " password \"" + strings.ReplaceAll(password, `"`, `""`) + "\""
 	}
 	redacted := connectQuery(trace.RedactedText)
 	if _, err := s.execDirectQueryLog(ctx, connectQuery(user.Password), &redacted); err != nil {
@@ -504,10 +544,16 @@ func (s *session) queryDirect(ctx context.Context, query string, traceKind strin
 			}
 			qr.fields = meta.ResultFields
 		case p.PkResultsetID:
+			if qr == nil {
+				panic("corrupt frame: result set id before result metadata")
+			}
 			if err := pi.ReadPart(ctx, (*p.ResultsetID)(&qr.rsID)); err != nil {
 				return nil, err
 			}
 		case p.PkResultset:
+			if qr == nil {
+				panic("corrupt frame: result set before result metadata")
+			}
 			resSet.ResultFields = qr.fields
 			if err := readResultPart(ctx, pi, resSet, qr); err != nil {
 				return nil, err
@@ -859,6 +905,9 @@ func (s *session) execCall(ctx context.Context, query string, pr *prepareResult,
 			}
 			qr.fields = meta.ResultFields
 		case p.PkResultset:
+			if qr == nil {
+				panic("corrupt frame: result set before result metadata")
+			}
 			resSet.ResultFields = qr.fields
 			if err := readResultPart(ctx, pi, resSet, qr); err != nil {
 				return nil, nil, 0, err
@@ -867,6 +916,9 @@ func (s *session) execCall(ctx context.Context, query string, pr *prepareResult,
 			qr.decodeErrors = resSet.DecodeErrors
 			qr.attrs = pi.Header.Attrs()
 		case p.PkResultsetID:
+			if qr == nil {
+				panic("corrupt frame: result set id before result metadata")
+			}
 			if err := pi.ReadPart(ctx, (*p.ResultsetID)(&qr.rsID)); err != nil {
 				return nil, nil, 0, err
 			}
