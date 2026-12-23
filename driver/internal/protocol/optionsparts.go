@@ -380,13 +380,10 @@ func (tf *TransactionFlags) ReadOnlyMode() (readOnly bool, ok bool) {
 type topologyOption int8
 
 func (k topologyOption) valueString(v any) string {
-	switch k {
-	case toServiceType:
-		v := v.(int32)
-		return fmt.Sprintf("%s: %v", k, ServiceType(v))
-	default:
-		return fmt.Sprintf("%s: %v", k, v)
+	if st, ok := v.(int32); ok && k == toServiceType {
+		return fmt.Sprintf("%s: %v", k, ServiceType(st))
 	}
+	return fmt.Sprintf("%s: %v", k, v)
 }
 
 const (
@@ -672,7 +669,7 @@ func (ops *options[K]) get(k K, v any) bool {
 		// decodes to a different Go type than the getter expects: a
 		// non-conformant frame the client cannot interpret.
 		if !ok {
-			panic(fmt.Sprintf("option %v: value type %T does not match expected %T", o.key, o.val, v))
+			panic(fmt.Sprintf("corrupt frame: option %v: value type %T does not match expected %T", o.key, o.val, v))
 		}
 		return true
 	}
@@ -699,7 +696,7 @@ func (ops *options[K]) decode(dec *encoding.Decoder, numArg int) error {
 		// set (not raw append) so a repeated key overwrites: last-wins,
 		// as the former map-backed options did. Conformant replies never
 		// repeat a key, so this is the compact single-entry case.
-		switch typeCode(dec.Byte()) {
+		switch tc := typeCode(dec.Byte()); tc {
 		case tcBoolean:
 			ops.set(k, dec.Bool())
 		case tcTinyint:
@@ -717,7 +714,7 @@ func (ops *options[K]) decode(dec *encoding.Decoder, numArg int) error {
 			size := int(dec.Int16())
 			ops.set(k, dec.Bytes(size))
 		default:
-			panic("unknown option typeCode") // should never happen
+			panic(fmt.Sprintf("corrupt frame: unknown option type code %d", tc))
 		}
 	}
 	return nil

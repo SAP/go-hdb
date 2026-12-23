@@ -32,6 +32,7 @@ func (s *session) readLob(ctx context.Context, request *p.ReadLobRequest, reply 
 			return err
 		}
 
+		hasReply := false
 		for pi, err := range s.prd.Parts(ctx) {
 			if err != nil {
 				return err
@@ -41,12 +42,16 @@ func (s *session) readLob(ctx context.Context, request *p.ReadLobRequest, reply 
 				err = pi.ReadHDBErrors(ctx)
 			case p.PkReadLobReply:
 				err = pi.ReadPart(ctx, reply)
+				hasReply = true
 			default:
 				err = pi.SkipPart(ctx)
 			}
 			if err != nil {
 				return err
 			}
+		}
+		if !hasReply {
+			panic("corrupt frame: read lob reply part missing")
 		}
 
 		_, err = reply.Write()

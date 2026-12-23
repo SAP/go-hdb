@@ -1,6 +1,7 @@
 package protocol
 
 import (
+	"fmt"
 	"strings"
 )
 
@@ -165,7 +166,7 @@ func (tc typeCode) dataType() DataType {
 	case TcTableRows:
 		return DtRows
 	default:
-		panic("missing DataType for typeCode")
+		panic(fmt.Sprintf("corrupt frame: invalid type code %[1]d %[1]s", tc))
 	}
 }
 

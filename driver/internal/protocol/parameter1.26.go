@@ -18,11 +18,8 @@ func (p *OutputParameters) decodeResult(dec *encoding.Decoder, header *PartHeade
 	numArg := header.numArg()
 
 	cols := len(p.OutputFields)
-	if numArg < 0 {
-		return fmt.Errorf("invalid number of arguments %d", numArg)
-	}
-	if hi, _ := bits.Mul(uint(numArg), uint(cols)); hi != 0 {
-		return fmt.Errorf("result set too large: %d rows x %d cols", numArg, cols)
+	if hi, lo := bits.Mul(uint(numArg), uint(cols)); hi != 0 || lo > uint(header.bufLen()) {
+		panic(fmt.Sprintf("corrupt frame: %d rows x %d cols for bufferLength %d", numArg, cols, header.bufLen()))
 	}
 
 	n := numArg * cols

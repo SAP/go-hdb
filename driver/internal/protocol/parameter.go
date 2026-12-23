@@ -236,7 +236,7 @@ func (f *ParameterField) encodePrm(enc *encoding.Encoder, v any) error {
 		enc.Int32(int32(descr.pos))  //nolint: gosec
 		return nil
 	default:
-		panic(fmt.Errorf("invalid type code %[1]d %[1]s", f.tc)) // should never happen
+		panic(fmt.Sprintf("corrupt frame: invalid type code %[1]d %[1]s", f.tc))
 	}
 }
 
@@ -307,11 +307,8 @@ func (p *InputParameters) decode(dec *encoding.Decoder, header *PartHeader, attr
 		return nil
 	}
 	numRows := header.numArg() // number of argument rows
-	if numRows < 0 {
-		return fmt.Errorf("invalid number of arguments %d", numRows)
-	}
-	if hi, _ := bits.Mul(uint(numRows), uint(numColumns)); hi != 0 {
-		return fmt.Errorf("arguments too large: %d rows x %d cols", numRows, numColumns)
+	if hi, lo := bits.Mul(uint(numRows), uint(numColumns)); hi != 0 || lo > uint(header.bufLen()) {
+		panic(fmt.Sprintf("corrupt frame: %d rows x %d cols for bufferLength %d", numRows, numColumns, header.bufLen()))
 	}
 
 	n := numRows * numColumns

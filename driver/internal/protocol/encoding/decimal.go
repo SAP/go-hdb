@@ -41,8 +41,17 @@ func NewFixedFromRat(r *big.Rat, prec, scale int) (Decimal, error) {
 }
 
 // decomposeToRat converts database/sql decimalDecompose parts into a *big.Rat.
+//
+// The exponent must be in the hana decimal exponent range. Otherwise
+// ErrDecimalOutOfRange is returned, even if coefficient and exponent together
+// would describe a value in range. An exact check would need expensive
+// arithmetic on the coefficient, while an unchecked exponent of up to 2^31
+// would make exp10 compute a number of up to 2^31 digits.
 func decomposeToRat(form byte, negative bool, coefficient []byte, exponent int32) (*big.Rat, error) {
 	if form != 0 { // 0 finite, 1 infinite, 2 NaN
+		return nil, ErrDecimalOutOfRange
+	}
+	if exponent < dec128MinExp || exponent > dec128MaxExp {
 		return nil, ErrDecimalOutOfRange
 	}
 	m := new(big.Int).SetBytes(coefficient) // big-endian magnitude
@@ -269,7 +278,10 @@ func convertRatToDecimal(x *big.Rat, m *big.Int, digits, minExp, maxExp int) (in
 
 func convertRatToFixed(r *big.Rat, m *big.Int, prec, scale int) byte {
 	if scale < 0 {
-		panic("fixed: invalid scale")
+		panic(fmt.Sprintf("corrupt frame: negative fixed scale %d", scale))
+	}
+	if prec < 0 {
+		panic(fmt.Sprintf("corrupt frame: negative fixed precision %d", prec))
 	}
 
 	var df byte

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 
+	"github.com/SAP/go-hdb/driver/compress"
 	p "github.com/SAP/go-hdb/driver/internal/protocol"
 	"github.com/SAP/go-hdb/driver/internal/protocol/auth"
 	"github.com/SAP/go-hdb/driver/unicode/cesu8"
@@ -179,7 +180,7 @@ type lobLocator struct {
 // the server's strict request-reply cycle.
 func (s *Sniffer) Run() error {
 	ctx := context.Background()
-	readerAttrs := p.NewReaderAttrs(true, s.logger, cesu8.DefaultDecoder, defaultLobChunkSize, false, nil)
+	readerAttrs := p.NewReaderAttrs(true, s.logger, cesu8.DefaultDecoder, defaultLobChunkSize, false, compress.DefaultCompressor)
 
 	c2d := io.TeeReader(s.conn, s.dbConn) // client request -> database
 	d2c := io.TeeReader(s.dbConn, s.conn) // database reply -> client

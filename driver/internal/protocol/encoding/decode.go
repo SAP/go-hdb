@@ -508,7 +508,7 @@ func (d *Decoder) DecimalField() (any, error) {
 
 func (d *Decoder) decodeFixed(size, scale int) (any, error) {
 	if scale < 0 {
-		panic(fmt.Sprintf("fixed: invalid scale %d", scale))
+		panic(fmt.Sprintf("corrupt frame: negative fixed scale %d", scale))
 	}
 	m := d.Fixed(size)
 	if m == nil { // important: return nil and not m (as m is of type *big.Int)

@@ -291,6 +291,9 @@ func (r *Reader) Parts(ctx context.Context) iter.Seq2[*PartInfo, error] {
 		if numDecompressByte < 0 {
 			panic(fmt.Sprintf("corrupt frame: compressionVarPartLength %d smaller than segment header %d", r.mh.compressionVarPartLength, segmentHeaderSize))
 		}
+		if numWireByte == 0 && numDecompressByte > 0 {
+			panic(fmt.Sprintf("corrupt frame: no compressed bytes for %d decompressed bytes", numDecompressByte))
+		}
 
 		r.tmpBuf = slices.Grow(r.tmpBuf, numWireByte)
 		r.tmpBuf = r.tmpBuf[:numWireByte]
@@ -303,8 +306,8 @@ func (r *Reader) Parts(ctx context.Context) iter.Seq2[*PartInfo, error] {
 		}
 
 		compressor := r.attrs.compressor
-		if compressor == nil {
-			panic("compressor misssing") // should never happen
+		if compressor == nil { // compression was not negotiated
+			panic("corrupt frame: compressed packet but compression not negotiated")
 		}
 
 		n, err := compressor.Decompress(r.tmpBuf, buf)
@@ -373,19 +376,29 @@ func (r *Reader) Parts(ctx context.Context) iter.Seq2[*PartInfo, error] {
 					r.protTraceFn(ctx, textParHdr, ph)
 				}
 
-				bufAdvance := int(ph.bufferLength)
 				if ph.bufferLength < 0 {
 					panic(fmt.Sprintf("corrupt frame: part bufferLength %d", ph.bufferLength))
 				}
-				if j != lastPart {
-					bufAdvance += padBytes(int(ph.bufferLength))
+				bufferLength := int(ph.bufferLength)
+				// Every argument occupies at least one byte of the part buffer, so the
+				// argument count bounds allocations sized by it before decoding.
+				if numArg := ph.numArg(); numArg < 0 || numArg > bufferLength {
+					panic(fmt.Sprintf("corrupt frame: part numArg %d for bufferLength %d", numArg, bufferLength))
 				}
-				if len(buf) < bufAdvance {
-					yield(nil, fmt.Errorf("part payload: need %d bytes, have %d: %w", bufAdvance, len(buf), errShortRead))
+				if len(buf) < bufferLength {
+					yield(nil, fmt.Errorf("part payload: need %d bytes, have %d: %w", bufferLength, len(buf), errShortRead))
 					return
 				}
-				r.dec.SetBuffer(buf[:ph.bufferLength])
-				buf = buf[bufAdvance:]
+				r.dec.SetBuffer(buf[:bufferLength])
+				buf = buf[bufferLength:]
+				if j != lastPart {
+					pad := padBytes(bufferLength)
+					if len(buf) < pad {
+						yield(nil, fmt.Errorf("part padding: need %d bytes, have %d: %w", pad, len(buf), errShortRead))
+						return
+					}
+					buf = buf[pad:]
+				}
 
 				r.partInfo.Dec = r.dec
 

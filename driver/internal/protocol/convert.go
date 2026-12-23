@@ -850,6 +850,6 @@ func convertField(tc typeCode, v any, prec, scale int) (any, error) {
 	case tcBintext: // ?? lobCESU8Type
 		return convertLob(v, false)
 	default:
-		panic(fmt.Errorf("invalid type code %[1]d %[1]s", tc)) // should never happen
+		panic(fmt.Sprintf("corrupt frame: invalid type code %[1]d %[1]s", tc))
 	}
 }
